@@ -1,0 +1,36 @@
+name: Build
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: |
+          if [ -f asdullah_haider.zip ]; then
+            unzip -o asdullah_haider.zip
+            cp -r asdullah_haider/. .
+            rm -rf asdullah_haider asdullah_haider.zip
+          fi
+          flutter create . --platforms=android,ios --project-name asdullah_haider
+          rm -f test/widget_test.dart
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q permission.INTERNET $M || sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' $M
+          flutter build apk --debug
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git diff --cached --quiet || git commit -m "Add Flutter project"
+          git push
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: build/app/outputs/flutter-apk/app-debug.apk
